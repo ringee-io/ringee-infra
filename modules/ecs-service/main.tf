@@ -2,7 +2,7 @@
 # group, execution role (reads only its own secrets) and task role.
 #
 # Who owns the running image:
-# - deployed_by_pipeline = true (api, orchestrator, chatgpt-mcp, migrate): the
+# - deployed_by_pipeline = true (api, orchestrator, migrate): the
 #   app repo's deploy workflow registers a new revision of this family with the
 #   new image and points the service at it. Terraform ignores task_definition
 #   on the service, so an apply never rolls a deploy back. A Terraform change to

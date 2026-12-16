@@ -33,19 +33,17 @@ provider "aws" {
 module "stack" {
   source = "../../modules/stack"
 
-  env          = "staging"
-  cidr         = "10.41.0.0/16"
-  peer_routes  = var.provider_dispatch_peering_id == null ? {} : { "10.40.100.0/23" = var.provider_dispatch_peering_id }
-  api_host     = "api.staging.ringee.io"
-  chatgpt_host = "chatgpt.staging.ringee.io"
-  running      = var.running
+  env         = "staging"
+  cidr        = "10.41.0.0/16"
+  peer_routes = var.provider_dispatch_peering_id == null ? {} : { "10.40.100.0/23" = var.provider_dispatch_peering_id }
+  api_host    = "api.staging.ringee.io"
+  running     = var.running
 
   # Production's shape at minimum size, for at least 6 months (plan §4.9).
   # api_min_tasks = 2 for the two-task tests of AWS-25.
   api          = { cpu = 256, memory = 1024, min = var.api_min_tasks, max = 2 }
   orchestrator = { cpu = 256, memory = 1024, count = 1 }
   temporal     = { cpu = 256, memory = 2048 }
-  chatgpt_mcp  = { cpu = 256, memory = 512, count = 0 }
 
   rds = {
     instance_class        = "db.t4g.small"

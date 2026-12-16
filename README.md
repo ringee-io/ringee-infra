@@ -20,12 +20,12 @@ Decidido el 4 de noviembre de 2026: **nivel B** (RDS Multi-AZ y 2 tareas de API)
 ## Cómo se reparte el trabajo
 
 - **Terraform** crea la infraestructura y la primera revisión de cada tarea.
-- **El workflow de deploy del repo de la app** (AWS-21, ver CI/CD) construye las imágenes ARM64, las sube a ECR, corre `migrate` y actualiza los servicios. Terraform ignora la revisión que corre en `api`, `orchestrator` y `chatgpt-mcp`, así que un `apply` nunca deshace un deploy. Si Terraform cambia una variable o un tamaño, el cambio sale en el siguiente deploy.
+- **El workflow de deploy del repo de la app** (AWS-21, ver CI/CD) construye las imágenes ARM64, las sube a ECR, corre `migrate` y actualiza los servicios. Terraform ignora la revisión que corre en `api` y `orchestrator`, así que un `apply` nunca deshace un deploy. Si Terraform cambia una variable o un tamaño, el cambio sale en el siguiente deploy.
 - `temporal` y `temporal-ui` sí los despliega Terraform: subir la versión de Temporal es un `apply`, después de correr `temporal-schema`.
 
 ## Secretos
 
-- `ringee/<env>/shared`, `/api`, `/orchestrator` y `/chatgpt-mcp`: las variables de Railway. Las escribe `scripts/railway-env.py`; Terraform crea el contenedor y nunca lee ni escribe el valor.
+- `ringee/<env>/shared`, `/api` y `/orchestrator`: las variables de Railway. Las escribe `scripts/railway-env.py`; Terraform crea el contenedor y nunca lee ni escribe el valor.
 - **Una variable nueva**, desde que producción salió de Railway, se agrega a mano. Pon el nombre en `config/secret-keys.json` y el valor en `ringee/<env>/<ámbito>` **en los dos entornos**: ambos leen la misma lista, y ECS no arranca una tarea cuyo secreto no trae una de sus claves. En staging, anótala también en `staging.env`. Después corre `terraform apply` en cada entorno, que solo reemplaza las definiciones de tarea, y la variable entra con el siguiente deploy.
 - `ringee/<env>/generated`: lo que crea este stack (contraseñas de los roles `ringee_app` y `temporal`, el token de Valkey y las URLs armadas con ellos). Está en el state, que por eso vive en un bucket privado, cifrado y con versiones.
 - `ringee/<env>/editor`: usuario y contraseña de `ringee_editor`, el rol para personas (ver "Base de datos desde DBeaver"). Lo crea este stack y ninguna app lo lee. Va aparte de `generated` para que leerlo no entregue las credenciales de las apps y para que cambiarlo no toque sus tareas.
@@ -124,7 +124,7 @@ aws iam create-service-linked-role --aws-service-name elasticache.amazonaws.com
 
    Crea esos CNAME en Cloudflare **solo DNS (nube gris)** y espera a que ACM diga _Issued_ (unos minutos).
 
-   En prod, el certificado cubre `api.ringee.io`, `chatgpt.ringee.io` y `api2.ringee.io` (`api_aliases`). Los CNAME de validación no tocan esos nombres. `api2.ringee.io` apunta al ALB desde ya (CNAME en gris, a `alb_dns_name`) y sirve para probar AWS antes del corte. `api` y `chatgpt` siguen en Railway hasta el paso 12 de §10, y ese día solo cambia su DNS. Hasta entonces nadie hace login por `api2`: un usuario de Clerk sin `privateMetadata.userId` quedaría ligado a la base de AWS.
+   En prod, el certificado cubre `api.ringee.io` y `api2.ringee.io` (`api_aliases`). Los CNAME de validación no tocan esos nombres. `api2.ringee.io` apunta al ALB desde ya (CNAME en gris, a `alb_dns_name`) y sirve para probar AWS antes del corte. `api` sigue en Railway hasta el paso 12 de §10, y ese día solo cambia su DNS. Hasta entonces nadie hace login por `api2`: un usuario de Clerk sin `privateMetadata.userId` quedaría ligado a la base de AWS.
 
 4. **Todo lo demás**, con los servicios en 0 tareas (`running = false`, el valor por defecto):
 
@@ -153,7 +153,7 @@ aws iam create-service-linked-role --aws-service-name elasticache.amazonaws.com
    scripts/run-task.sh prod temporal-schema    # esquemas de Temporal
    ```
 
-8. **Imágenes de la app:** el primer deploy del workflow (AWS-21) o un push manual de `ringee/api`, `ringee/orchestrator` y `ringee/chatgpt-mcp` construidas para `linux/arm64`.
+8. **Imágenes de la app:** el primer deploy del workflow (AWS-21) o un push manual de `ringee/api` y `ringee/orchestrator` construidas para `linux/arm64`.
 
 9. **Encender** (en prod, la noche del corte, §10 paso 10). Primero solo Temporal, para que el namespace exista antes de que arranque el worker:
    ```bash
@@ -172,7 +172,7 @@ Todo con `AWS_PROFILE=ringee-staging`, desde la raíz del repo salvo que se diga
 
 1. **Certificado** (en `envs/staging`): `terraform apply -target=module.stack.module.alb.aws_acm_certificate.this`. Crea en Cloudflare, en gris (solo DNS), los CNAME que muestra `aws acm describe-certificate`, y espera a que diga _Issued_.
 2. **Todo lo demás** (en `envs/staging`): `terraform apply`, con los servicios en 0 tareas. RDS y Valkey tardan unos 15 minutos.
-3. **DNS:** en Cloudflare, `api.staging.ringee.io` y `chatgpt.staging.ringee.io` como CNAME al balanceador (`terraform output -json stack`, campo `alb_dns_name`), en gris.
+3. **DNS:** en Cloudflare, `api.staging.ringee.io` como CNAME al balanceador (`terraform output -json stack`, campo `alb_dns_name`), en gris.
 4. **Imágenes de terceros:** `scripts/mirror-images.sh staging` (necesita `crane`).
 5. **Secretos:** `scripts/staging-env.py template` escribe `staging.env`, fuera de git. Ahí ya está copiada de prod la configuración que no es secreta, las URLs apuntan a staging y hay un `APP_ENCRYPTION_SECRET` nuevo. Rellena las credenciales de prueba (como mínimo las marcadas REQUIRED) y corre `scripts/staging-env.py load --expect-account 699340623836`. `load` rechaza cualquier valor igual al de producción, salvo la configuración que no identifica una cuenta (números, flags, nombres de modelo o un `*`). Guarda el archivo, o al menos su `APP_ENCRYPTION_SECRET`, en tu gestor de contraseñas: un `template` nuevo genera otra clave y lo cifrado en staging dejaría de leerse.
    - Desde el 2026-11-04 hay credenciales de prueba reales en Clerk, Telnyx, Resend (una clave solo de envío), Stripe (modo test) y WhatsApp. Clerk es la app `Ringee - STG` (instancia de desarrollo), con la configuración de autenticación de producción y su webhook a `/api/webhooks/clerk`. Las demás de terceros siguen falsas pero con formato válido, marcadas `DUMMY` en su comentario: OpenAI, Anthropic, Deepgram, R2, el webhook de Stripe y las apps OAuth. Sus secretos de firma son aleatorios y sus URLs usan `.invalid`.
@@ -340,6 +340,7 @@ Prueba de humo, el mismo día:
 Falta:
 
 - lo de después del corte: los servicios de Railway (AWS-27, en manos de Edison, incluido Temporal con su UI pública), cruzar con Telnyx las llamadas de la ventana (AWS-28) y conservar la base de Railway 14 días (AWS-29);
-- la imagen ARM64 de `chatgpt-mcp` (AWS-10, hoy pesa 1 GB);
 - las migraciones en git (AWS-09);
 - las credenciales de prueba de staging que siguen falsas.
+
+**Retiro de `chatgpt-mcp`, 16 de diciembre de 2026.** ChatGPT se conecta a `https://api.ringee.io/api/mcp`, como cualquier otro cliente MCP, y el servidor propio de la app de ChatGPT (`chatgpt.ringee.io`) se retiró. Con él se fueron el servicio ECS, su repositorio ECR, su ruta y su target group en el ALB, su security group, el secreto `ringee/<env>/chatgpt-mcp` y su nombre en el certificado. En staging siguen en pie hasta que la rama `staging` de ringee-app tenga el workflow sin `chatgpt-mcp`. El workflow anterior todavía sube esa imagen y actualiza ese servicio, así que un `apply` de staging hecho antes rompería sus deploys.

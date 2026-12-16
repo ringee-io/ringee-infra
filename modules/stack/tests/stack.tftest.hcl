@@ -100,16 +100,14 @@ mock_provider "random" {
 }
 
 variables {
-  env          = "prod"
-  cidr         = "10.40.0.0/16"
-  api_host     = "api.ringee.io"
-  chatgpt_host = "chatgpt.ringee.io"
-  running      = true
+  env      = "prod"
+  cidr     = "10.40.0.0/16"
+  api_host = "api.ringee.io"
+  running  = true
 
   api          = { cpu = 512, memory = 2048, min = 2, max = 4 }
   orchestrator = { cpu = 512, memory = 2048, count = 1 }
   temporal     = { cpu = 512, memory = 2048 }
-  chatgpt_mcp  = { cpu = 256, memory = 1024, count = 1 }
 
   rds = {
     instance_class        = "db.t4g.medium"
@@ -125,10 +123,9 @@ variables {
   valkey = { node_type = "cache.t4g.micro", nodes = 1, engine_version = "8.2" }
 
   secret_keys = {
-    shared        = ["STRIPE_SECRET_KEY", "TELNYX_API_KEY", "PROVIDER_DISPATCH_REDIS_URL", "TELNYX_ACCOUNT_REF", "TELNYX_CPS_MODE", "TELNYX_CPS_CEILING", "TELNYX_CPS_SAFETY_MARGIN"]
-    api           = ["OPENAI_APPS_CHALLENGE_TOKEN"]
-    orchestrator  = []
-    "chatgpt-mcp" = ["RINGEE_BACKEND_URL"]
+    shared       = ["STRIPE_SECRET_KEY", "TELNYX_API_KEY", "PROVIDER_DISPATCH_REDIS_URL", "TELNYX_ACCOUNT_REF", "TELNYX_CPS_MODE", "TELNYX_CPS_CEILING", "TELNYX_CPS_SAFETY_MARGIN"]
+    api          = ["OPENAI_APPS_CHALLENGE_TOKEN"]
+    orchestrator = []
   }
 
   temporal_version             = "1.29.7"
@@ -181,9 +178,7 @@ run "staging_office_hours" {
     env                     = "staging"
     cidr                    = "10.41.0.0/16"
     api_host                = "api.staging.ringee.io"
-    chatgpt_host            = "chatgpt.staging.ringee.io"
     api                     = { cpu = 256, memory = 1024, min = 1, max = 2 }
-    chatgpt_mcp             = { cpu = 256, memory = 512, count = 0 }
     alb_deletion_protection = false
     alarms                  = false
     office_hours_only       = true
@@ -195,10 +190,9 @@ run "guard_rejects_managed_variable" {
 
   variables {
     secret_keys = {
-      shared        = ["DATABASE_URL"]
-      api           = []
-      orchestrator  = []
-      "chatgpt-mcp" = []
+      shared       = ["DATABASE_URL"]
+      api          = []
+      orchestrator = []
     }
   }
 
@@ -210,10 +204,9 @@ run "guard_rejects_overlapping_scopes" {
 
   variables {
     secret_keys = {
-      shared        = ["STRIPE_SECRET_KEY"]
-      api           = ["STRIPE_SECRET_KEY"]
-      orchestrator  = []
-      "chatgpt-mcp" = []
+      shared       = ["STRIPE_SECRET_KEY"]
+      api          = ["STRIPE_SECRET_KEY"]
+      orchestrator = []
     }
   }
 
@@ -225,10 +218,9 @@ run "guard_rejects_missing_dispatch_coordination" {
 
   variables {
     secret_keys = {
-      shared        = ["STRIPE_SECRET_KEY", "TELNYX_API_KEY"]
-      api           = []
-      orchestrator  = []
-      "chatgpt-mcp" = []
+      shared       = ["STRIPE_SECRET_KEY", "TELNYX_API_KEY"]
+      api          = []
+      orchestrator = []
     }
   }
 

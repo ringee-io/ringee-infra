@@ -1,7 +1,6 @@
 # The whole access matrix of plan §4.3 in one place.
 #
 #   internet ──443/80──► alb ──3000──► api
-#                            └─4250──► chatgpt
 #   api, orchestrator, temporal_ui, ops ──7233──► temporal
 #   api, orchestrator, temporal, ops    ──5432──► rds
 #   api, orchestrator, ops              ──6379──► valkey
@@ -12,7 +11,6 @@ locals {
   groups = {
     alb          = "Application Load Balancer"
     api          = "API tasks"
-    chatgpt      = "ChatGPT app tasks"
     orchestrator = "Temporal worker tasks"
     temporal     = "Temporal server"
     temporal_ui  = "Temporal UI (no public domain)"
@@ -25,7 +23,6 @@ locals {
     alb_https            = { to = "alb", port = 443, from = null, cidr = "0.0.0.0/0" }
     alb_http             = { to = "alb", port = 80, from = null, cidr = "0.0.0.0/0" }
     api_from_alb         = { to = "api", port = 3000, from = "alb", cidr = null }
-    chatgpt_from_alb     = { to = "chatgpt", port = 4250, from = "alb", cidr = null }
     temporal_from_api    = { to = "temporal", port = 7233, from = "api", cidr = null }
     temporal_from_worker = { to = "temporal", port = 7233, from = "orchestrator", cidr = null }
     temporal_from_ui     = { to = "temporal", port = 7233, from = "temporal_ui", cidr = null }
@@ -41,7 +38,7 @@ locals {
 
   # Tasks reach ECR, Secrets Manager, CloudWatch, SSM and the providers
   # (Telnyx, Stripe, ...) over the internet: there is no NAT and no endpoint.
-  open_egress = ["api", "chatgpt", "orchestrator", "temporal", "temporal_ui", "ops"]
+  open_egress = ["api", "orchestrator", "temporal", "temporal_ui", "ops"]
 }
 
 resource "aws_security_group" "this" {
@@ -69,14 +66,6 @@ resource "aws_vpc_security_group_egress_rule" "alb_to_api" {
   from_port                    = 3000
   to_port                      = 3000
   referenced_security_group_id = aws_security_group.this["api"].id
-}
-
-resource "aws_vpc_security_group_egress_rule" "alb_to_chatgpt" {
-  security_group_id            = aws_security_group.this["alb"].id
-  ip_protocol                  = "tcp"
-  from_port                    = 4250
-  to_port                      = 4250
-  referenced_security_group_id = aws_security_group.this["chatgpt"].id
 }
 
 resource "aws_vpc_security_group_egress_rule" "open" {

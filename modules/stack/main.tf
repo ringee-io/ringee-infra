@@ -9,7 +9,7 @@ locals {
   # and the guard below fails the plan if the key list ever contains one.
   managed_variables = [
     "DATABASE_URL", "REDIS_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD", "REDIS_USERNAME",
-    "TEMPORAL_ADDRESS", "PORT", "NODE_ENV", "TRUST_PROXY_HOPS", "RINGEE_MCP_PORT",
+    "TEMPORAL_ADDRESS", "PORT", "NODE_ENV", "TRUST_PROXY_HOPS",
   ]
 
   # A stopped stack (running = false) keeps every service at 0 tasks: the state
@@ -18,13 +18,11 @@ locals {
     api          = var.running ? { min = var.api.min, max = var.api.max } : { min = 0, max = 0 }
     orchestrator = var.running ? { min = var.orchestrator.count, max = var.orchestrator.count } : { min = 0, max = 0 }
     temporal     = var.running ? { min = 1, max = 1 } : { min = 0, max = 0 }
-    chatgpt_mcp  = var.running ? { min = var.chatgpt_mcp.count, max = var.chatgpt_mcp.count } : { min = 0, max = 0 }
   }
 
   images = {
     api          = "${module.ecr.urls["ringee/api"]}:${var.app_image_tag}"
     orchestrator = "${module.ecr.urls["ringee/orchestrator"]}:${var.app_image_tag}"
-    chatgpt_mcp  = "${module.ecr.urls["ringee/chatgpt-mcp"]}:${var.app_image_tag}"
     temporal     = "${module.ecr.urls["mirror/temporalio-server"]}:${var.temporal_version}"
     admin_tools  = "${module.ecr.urls["mirror/temporalio-admin-tools"]}:${var.temporal_admin_tools_version}"
     temporal_ui  = "${module.ecr.urls["mirror/temporalio-ui"]}:${var.temporal_ui_version}"
@@ -79,7 +77,6 @@ module "ecr" {
   repositories = [
     "ringee/api",
     "ringee/orchestrator",
-    "ringee/chatgpt-mcp",
     # Copies of third-party images (scripts/mirror-images.sh): no Docker Hub
     # rate limits at pull time, and a tag can never change under us.
     "mirror/temporalio-server",
@@ -181,11 +178,10 @@ module "alb" {
   vpc_id              = module.network.vpc_id
   subnet_ids          = module.network.public_subnet_ids
   security_group_id   = module.security.ids["alb"]
-  certificate_domains = concat([var.api_host, var.chatgpt_host], var.api_aliases)
+  certificate_domains = concat([var.api_host], var.api_aliases)
   deletion_protection = var.alb_deletion_protection
   routes = {
-    api     = { hosts = concat([var.api_host], var.api_aliases), port = 3000, health_check_path = "/api/health", priority = 10 }
-    chatgpt = { hosts = [var.chatgpt_host], port = 4250, health_check_path = "/health", priority = 20 }
+    api = { hosts = concat([var.api_host], var.api_aliases), port = 3000, health_check_path = "/api/health", priority = 10 }
   }
 }
 
@@ -274,34 +270,6 @@ module "orchestrator" {
     DATABASE_URL = "${local.generated}:DATABASE_URL_ORCHESTRATOR::"
     REDIS_URL    = "${local.generated}:REDIS_URL::"
   })
-
-  log_retention_days = var.log_retention_days
-}
-
-module "chatgpt_mcp" {
-  source             = "../ecs-service"
-  name               = "chatgpt-mcp"
-  name_prefix        = local.service_defaults.name_prefix
-  cluster_arn        = local.service_defaults.cluster_arn
-  cluster_name       = local.service_defaults.cluster_name
-  subnet_ids         = local.service_defaults.subnet_ids
-  security_group_ids = [module.security.ids["chatgpt"]]
-
-  image          = local.images.chatgpt_mcp
-  container_port = 4250
-  cpu            = var.chatgpt_mcp.cpu
-  memory         = var.chatgpt_mcp.memory
-
-  load_balanced    = true
-  target_group_arn = module.alb.target_group_arns["chatgpt"]
-  min_capacity     = local.scale.chatgpt_mcp.min
-  max_capacity     = local.scale.chatgpt_mcp.max
-
-  environment = {
-    NODE_ENV        = "production"
-    RINGEE_MCP_PORT = "4250"
-  }
-  secrets = local.app_secrets["chatgpt-mcp"]
 
   log_retention_days = var.log_retention_days
 }

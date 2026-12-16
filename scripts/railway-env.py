@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy the Railway variables of Api, Orchestrator and chatgpt-mcp into Secrets
+"""Copy the Railway variables of Api and Orchestrator into Secrets
 Manager (plan §4.7, AWS-18) and keep config/secret-keys.json in step.
 
 A value never leaves this process except on its way to Secrets Manager, through
@@ -25,11 +25,11 @@ RAILWAY_API = "https://backboard.railway.com/graphql/v2"
 RAILWAY_PROJECT = "Ringee"
 RAILWAY_ENVIRONMENT = "production"
 # Secret scope => Railway service name.
-SERVICES = {"api": "Api", "orchestrator": "Orchestrator", "chatgpt-mcp": "chatgpt-mcp"}
+SERVICES = {"api": "Api", "orchestrator": "Orchestrator"}
 # Set by Terraform itself (modules/stack/main.tf, managed_variables). Keep in step.
 MANAGED = {
     "DATABASE_URL", "REDIS_URL", "REDIS_HOST", "REDIS_PORT", "REDIS_PASSWORD", "REDIS_USERNAME",
-    "TEMPORAL_ADDRESS", "PORT", "NODE_ENV", "TRUST_PROXY_HOPS", "RINGEE_MCP_PORT",
+    "TEMPORAL_ADDRESS", "PORT", "NODE_ENV", "TRUST_PROXY_HOPS",
 }
 # Private Railway hostnames do not resolve outside Railway; public ones keep
 # working from AWS, but only while that service stays on Railway.
@@ -96,16 +96,13 @@ def classify(by_service: dict[str, dict[str, str]]) -> tuple[dict[str, dict[str,
     def keep(name: str) -> bool:
         return not name.startswith("RAILWAY_") and name not in MANAGED
 
-    api, orchestrator, chatgpt = (
-        {k: v for k, v in by_service[scope].items() if keep(k)} for scope in ("api", "orchestrator", "chatgpt-mcp")
-    )
+    api, orchestrator = ({k: v for k, v in by_service[scope].items() if keep(k)} for scope in ("api", "orchestrator"))
     shared = {k: v for k, v in api.items() if k in orchestrator and orchestrator[k] == v}
     differing = sorted(k for k in api if k in orchestrator and orchestrator[k] != api[k])
     scopes = {
         "shared": shared,
         "api": {k: v for k, v in api.items() if k not in shared},
         "orchestrator": {k: v for k, v in orchestrator.items() if k not in shared},
-        "chatgpt-mcp": chatgpt,
     }
     return scopes, differing
 

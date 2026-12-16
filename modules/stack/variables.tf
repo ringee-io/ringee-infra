@@ -22,10 +22,6 @@ variable "api_host" {
   type = string
 }
 
-variable "chatgpt_host" {
-  type = string
-}
-
 variable "api_aliases" {
   description = "More hostnames for the API: same target group, and in the certificate. Prod serves api2.ringee.io while api.ringee.io still points at Railway."
   type        = list(string)
@@ -47,10 +43,6 @@ variable "orchestrator" {
 
 variable "temporal" {
   type = object({ cpu = number, memory = number })
-}
-
-variable "chatgpt_mcp" {
-  type = object({ cpu = number, memory = number, count = number })
 }
 
 variable "rds" {
@@ -81,8 +73,8 @@ variable "secret_keys" {
   type        = map(list(string))
 
   validation {
-    condition     = alltrue([for scope in ["shared", "api", "orchestrator", "chatgpt-mcp"] : contains(keys(var.secret_keys), scope)])
-    error_message = "secret_keys needs the scopes shared, api, orchestrator and chatgpt-mcp."
+    condition     = alltrue([for scope in ["shared", "api", "orchestrator"] : contains(keys(var.secret_keys), scope)])
+    error_message = "secret_keys needs the scopes shared, api and orchestrator."
   }
 }
 

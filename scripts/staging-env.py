@@ -42,7 +42,6 @@ CONFIGURATION_SOURCE = (
 # Our production hosts and their staging counterparts.
 HOST_MAP = {
     "api.ringee.io": "api.staging.ringee.io",
-    "chatgpt.ringee.io": "chatgpt.staging.ringee.io",
     "www.ringee.io": "staging.ringee.io",
     "ringee.io": "staging.ringee.io",
 }
@@ -121,7 +120,7 @@ def production_values() -> tuple[dict[str, list[str]], dict[str, str]]:
     keys = json.loads(module.KEYS_FILE.read_text())
     by_service = module.railway_variables()
     values: dict[str, str] = {}
-    for service in ("api", "orchestrator", "chatgpt-mcp"):
+    for service in ("api", "orchestrator"):
         for name, value in by_service[service].items():
             values.setdefault(name, value)
     return keys, values

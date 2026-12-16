@@ -33,14 +33,13 @@ provider "aws" {
 module "stack" {
   source = "../../modules/stack"
 
-  env          = "prod"
-  cidr         = "10.40.0.0/16"
-  peer_routes  = { "10.41.0.0/23" = aws_vpc_peering_connection.provider_dispatch.id }
-  api_host     = "api.ringee.io"
-  chatgpt_host = "chatgpt.ringee.io"
-  # api2.ringee.io reaches this stack before the cutover, while api.ringee.io
-  # and chatgpt.ringee.io still point at Railway. The certificate already covers
-  # those two, so the cutover only changes DNS.
+  env         = "prod"
+  cidr        = "10.40.0.0/16"
+  peer_routes = { "10.41.0.0/23" = aws_vpc_peering_connection.provider_dispatch.id }
+  api_host    = "api.ringee.io"
+  # api2.ringee.io reached this stack before the cutover, while api.ringee.io
+  # still pointed at Railway. The certificate covers both, so the cutover only
+  # changed DNS.
   api_aliases = ["api2.ringee.io"]
   running     = var.running
 
@@ -49,7 +48,6 @@ module "stack" {
   api          = { cpu = 512, memory = 2048, min = var.api_min_tasks, max = 4 }
   orchestrator = { cpu = 512, memory = 2048, count = 1 }
   temporal     = { cpu = 512, memory = 2048 }
-  chatgpt_mcp  = { cpu = 256, memory = 1024, count = 1 }
 
   rds = {
     instance_class        = "db.t4g.medium"

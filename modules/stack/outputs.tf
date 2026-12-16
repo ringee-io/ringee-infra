@@ -1,5 +1,5 @@
 output "alb_dns_name" {
-  description = "Target of the api and chatgpt CNAMEs in Cloudflare on cutover night."
+  description = "Target of the api CNAME in Cloudflare."
   value       = module.alb.dns_name
 }
 
@@ -53,7 +53,6 @@ output "task_families" {
   value = {
     api            = module.api.task_definition_family
     orchestrator   = module.orchestrator.task_definition_family
-    chatgpt-mcp    = module.chatgpt_mcp.task_definition_family
     migrate        = module.migrate.task_definition_family
     db-bootstrap   = module.db_bootstrap.task_definition_family
     temporal-admin = module.temporal_admin.task_definition_family

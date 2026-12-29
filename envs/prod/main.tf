@@ -30,6 +30,21 @@ provider "aws" {
   }
 }
 
+locals {
+  common_secret_keys = jsondecode(file("${path.module}/../../config/secret-keys.json"))
+
+  # Variables only production has. secret-keys.json is read by staging too, and
+  # a name listed there without a value in ringee/staging/shared keeps staging's
+  # tasks from starting.
+  secret_keys = merge(local.common_secret_keys, {
+    shared = concat(local.common_secret_keys["shared"], [
+      "AI_ASSISTANT_EFFORT",
+      "AI_ASSISTANT_ENABLED",
+      "AI_ASSISTANT_MODEL",
+    ])
+  })
+}
+
 module "stack" {
   source = "../../modules/stack"
 
@@ -62,7 +77,7 @@ module "stack" {
 
   valkey = { node_type = "cache.t4g.micro", nodes = 1, engine_version = "8.2" }
 
-  secret_keys                  = jsondecode(file("${path.module}/../../config/secret-keys.json"))
+  secret_keys                  = local.secret_keys
   secrets_recovery_window_days = 30
 
   temporal_version             = var.temporal_version
